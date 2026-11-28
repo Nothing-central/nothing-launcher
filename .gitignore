@@ -1,0 +1,40 @@
+# Gradle
+.gradle/
+build/
+app/build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# Local configuration
+local.properties
+gradle.properties.bak
+
+# Signing material — never commit these
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+release/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+!/.idea/icon.png
+captures/
+.navigation/
+.externalNativeBuild/
+.cxx/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Tooling scratch
+.refsrc/
+.freebuff/
+*.log
+*.hprof
+
+# Third-party reference sources (not part of the project)
+*.zip
