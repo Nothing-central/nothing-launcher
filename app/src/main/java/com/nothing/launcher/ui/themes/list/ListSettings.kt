@@ -74,7 +74,12 @@ fun ListThemeSettings(p: LauncherPreferences) {
     ThemeWallpaperSection(
         prefs = p,
         theme = t,
-        names = listOf("wallpaper_list_1"),
+        names = listOf(
+            "wallpaper_list_1",
+            "wallpaper_list_2",
+            "wallpaper_list_3",
+            "wallpaper_list_4"
+        ),
         defaultRaw = ListWallpaperName
     )
 }

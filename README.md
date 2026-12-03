@@ -45,6 +45,51 @@
 Every theme lives in its own package under `ui/themes/` and reads its settings through
 `LauncherPreferences` under a `ThemeId` namespace, so switching themes never mixes state.
 
+## Using it
+
+First launch shows a welcome screen with real screenshots of all six themes. The 60-second
+version:
+
+1. **Make it the home screen.** Settings → Set as default home, or the button inside
+   “How to use”. Android asks once; pick Nothing Launcher, then *Always*.
+2. **Open settings.** There is no settings button while you are on a home screen — that is
+   the point of the themes. Long press instead:
+
+   | Theme | Long press |
+   | --- | --- |
+   | Minimal | the clock or a date line |
+   | Search | any empty part of the screen |
+   | Freescreen | the wallpaper, then **Settings** in the bar at the bottom |
+   | List | the clock at the top |
+   | Icons | any empty part of the screen |
+   | Ghost | the wallpaper (tap once first if the search field is open) |
+
+3. **Switch theme.** Settings → Switch theme lists all six with their preview image.
+4. **Change the wallpaper.** Settings → Theme settings → Wallpaper. Four bundled
+   wallpapers per theme, or pick one from your gallery.
+
+The same manual is built into the app: **Settings → How to use**, and the button on the
+welcome screen.
+
+## Update tracker
+
+The launcher pings [`update.json`](update.json) on `main` when Settings opens. It is plain
+JSON, nothing is downloaded or installed automatically — a newer `versionCode` only shows a
+link to the release page.
+
+```json
+{
+  "versionName": "1.1.0",
+  "versionCode": 2,
+  "url": "https://github.com/Nothing-central/nothing-launcher/releases/latest",
+  "notes": "What changed in this build."
+}
+```
+
+When you tag a release, bump `versionName`/`versionCode` here in the same commit (they must
+match the tag) and every installed copy will notice the update the next time its settings
+are opened.
+
 ## Community themes
 
 Drop a `.ntheme` file onto the device (or open it from a file manager) and Nothing Launcher
@@ -133,7 +178,8 @@ app/src/main/java/com/nothing/launcher/
         ├── list/
         ├── minimal/
         └── search/
-app/src/main/res/raw/            # one wallpaper per theme
+app/src/main/res/raw/            # four bundled wallpapers per theme
+app/src/main/res/drawable-nodpi/  # phone screenshots used by the welcome screen
 ```
 
 ## Releasing

@@ -68,7 +68,12 @@ fun SearchThemeSettings(p: LauncherPreferences) {
     ThemeWallpaperSection(
         prefs = p,
         theme = t,
-        names = listOf("wallpaper_search_1"),
+        names = listOf(
+            "wallpaper_search_1",
+            "wallpaper_search_2",
+            "wallpaper_search_3",
+            "wallpaper_search_4"
+        ),
         defaultRaw = SearchWallpaperName
     )
 }

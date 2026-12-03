@@ -3,6 +3,7 @@
 package com.nothing.launcher.ui.themes.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,6 +125,9 @@ fun SearchHome(
                 .fillMaxSize()
                 .imePadding()
                 .statusBarsPadding()
+                // Long press the empty area to reach Settings; without it this theme
+                // has no way back to the theme switcher.
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { actions.openSettings() }) }
                 .padding(horizontal = 20.dp)
         ) {
             SearchBar(

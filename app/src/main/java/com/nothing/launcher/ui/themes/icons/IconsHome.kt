@@ -6,6 +6,7 @@
 package com.nothing.launcher.ui.themes.icons
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,8 @@ fun IconsHome(
                         }
                     )
                 }
+                // Long press between icons opens Settings so the theme is not a dead end.
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { actions.openSettings() }) }
         ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns.coerceIn(3, 5)),

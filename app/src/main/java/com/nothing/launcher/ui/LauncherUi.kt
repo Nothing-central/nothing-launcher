@@ -3,6 +3,7 @@
 package com.nothing.launcher.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -33,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,10 +48,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nothing.launcher.DefaultLauncherActivity
 import com.nothing.launcher.data.AppInfo
 import com.nothing.launcher.data.CommunityThemeManager
 import com.nothing.launcher.data.LauncherPreferences
 import com.nothing.launcher.data.ThemeId
+import com.nothing.launcher.data.UpdateCheck
+import com.nothing.launcher.data.UpdateChecker
 import com.nothing.launcher.data.WallpaperManager
 import com.nothing.launcher.ui.themes.ThemeActions
 import com.nothing.launcher.ui.themes.freescreen.FreescreenHome
@@ -113,8 +120,10 @@ private fun LauncherShell(
     val scope = rememberCoroutineScope()
     val selected by prefs.selectedTheme.collectAsState(initial = null)
     var ready by remember { mutableStateOf(false) }
-    var screen by remember { mutableStateOf("home") }
-    var drawer by remember { mutableStateOf(false) }
+    // Saved so returning from the system file picker lands back on the page that
+    // launched it instead of dropping to the home screen (and losing its result).
+    var screen by rememberSaveable { mutableStateOf("home") }
+    var drawer by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(selected) {
         if (!ready) {
@@ -154,21 +163,31 @@ private fun LauncherShell(
 
     when {
         !ready -> SplashScreen()
-        selected == null -> WelcomeScreen { theme ->
-            scope.launch { prefs.selectTheme(theme) }
-            screen = "home"
-        }
-        screen == "welcome" -> WelcomeScreen { theme ->
-            scope.launch { prefs.selectTheme(theme) }
-            screen = "home"
-        }
+        // Before a theme is picked the manual still has to be reachable, so it
+        // is matched ahead of the first-launch welcome screen.
+        screen == "guide" -> SetupGuideScreen(onBack = { screen = "settings" })
+        selected == null -> WelcomeScreen(
+            onSelect = { theme ->
+                scope.launch { prefs.selectTheme(theme) }
+                screen = "home"
+            },
+            onGuide = { screen = "guide" }
+        )
+        screen == "welcome" -> WelcomeScreen(
+            onSelect = { theme ->
+                scope.launch { prefs.selectTheme(theme) }
+                screen = "home"
+            },
+            onGuide = { screen = "guide" }
+        )
         screen == "settings" -> GlobalSettings(
             prefs = prefs,
             theme = selected!!,
             manager = manager,
             onBack = { screen = "home" },
             onSwitch = { screen = "welcome" },
-            onThemeSettings = { screen = "theme_settings" }
+            onThemeSettings = { screen = "theme_settings" },
+            onGuide = { screen = "guide" }
         )
         screen == "theme_settings" -> ThemeSettingsPage(
             prefs = prefs,
@@ -203,8 +222,19 @@ private fun SplashScreen() {
     }
 }
 
+/**
+ * Screenshot of a theme as it really looks, shipped in `res/drawable-nodpi`. Until a
+ * screenshot exists for a theme the bundled wallpaper stands in, so the card is never empty.
+ */
+@DrawableRes
+private fun previewFor(context: android.content.Context, theme: ThemeId): Int {
+    val id = context.resources.getIdentifier("sample_${theme.key}", "drawable", context.packageName)
+    return if (id != 0) id else WallpaperManager.defaultFor(theme)
+}
+
 @Composable
-private fun WelcomeScreen(onSelect: (ThemeId) -> Unit) {
+private fun WelcomeScreen(onSelect: (ThemeId) -> Unit, onGuide: () -> Unit) {
+    val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().background(ShellBlack).statusBarsPadding()
             .padding(horizontal = 20.dp)
@@ -212,15 +242,57 @@ private fun WelcomeScreen(onSelect: (ThemeId) -> Unit) {
         Spacer(Modifier.height(22.dp))
         Text("Hello. Pick your home screen.", color = ShellPaper, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "You can change this any time in Settings.",
+            "Six themes, one gold thread. Settings hide behind a long press — read the manual first if this is your first launch.",
             color = Color.LightGray,
             fontSize = 14.sp,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
+            lineHeight = 19.sp,
+            modifier = Modifier.padding(top = 8.dp)
         )
+        Row(Modifier.padding(top = 14.dp, bottom = 6.dp)) {
+            Button(
+                onClick = onGuide,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ShellGold,
+                    contentColor = ShellBlack
+                )
+            ) { Text("How to use it", fontWeight = FontWeight.SemiBold) }
+        }
         LazyColumn(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+                    Text("Samples", color = ShellGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Real screens, captured on a phone.",
+                        color = Color.Gray,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(ThemeId.entries) { theme ->
+                            Column {
+                                Image(
+                                    painterResource(previewFor(context, theme)),
+                                    contentDescription = theme.title,
+                                    modifier = Modifier
+                                        .width(112.dp)
+                                        .height(232.dp)
+                                        .clip(RoundedCornerShape(14.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Text(
+                                    theme.title,
+                                    color = ShellPaper,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             items(ThemeId.entries) { theme ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF171717)),
@@ -228,7 +300,16 @@ private fun WelcomeScreen(onSelect: (ThemeId) -> Unit) {
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Image(
+                                painterResource(previewFor(context, theme)),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .width(58.dp)
+                                    .height(120.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(theme.title, color = ShellPaper, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     theme.description,
@@ -237,22 +318,16 @@ private fun WelcomeScreen(onSelect: (ThemeId) -> Unit) {
                                     lineHeight = 16.sp,
                                     modifier = Modifier.padding(top = 4.dp, end = 8.dp)
                                 )
+                                Button(
+                                    onClick = { onSelect(theme) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = ShellGold,
+                                        contentColor = ShellBlack
+                                    ),
+                                    modifier = Modifier.padding(top = 10.dp)
+                                ) { Text("Select") }
                             }
-                            Button(
-                                onClick = { onSelect(theme) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = ShellGold,
-                                    contentColor = ShellBlack
-                                )
-                            ) { Text("Select") }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Image(
-                            painterResource(WallpaperManager.defaultFor(theme)),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxWidth().height(125.dp).clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop
-                        )
                     }
                 }
             }
@@ -267,7 +342,8 @@ private fun GlobalSettings(
     manager: CommunityThemeManager,
     onBack: () -> Unit,
     onSwitch: () -> Unit,
-    onThemeSettings: () -> Unit
+    onThemeSettings: () -> Unit,
+    onGuide: () -> Unit
 ) {
     val context = LocalContext.current
     Column(
@@ -290,12 +366,24 @@ private fun GlobalSettings(
             item {
                 SettingsButton("Theme settings", "${theme.title} layout preferences") { onThemeSettings() }
             }
+            item {
+                SettingsButton("How to use", "The manual: gestures, settings, wallpapers") { onGuide() }
+            }
             item { CommunityThemesSection(manager) }
+            item {
+                SettingsButton("Set as default home", "Make this your Home screen") {
+                    context.startActivity(
+                        android.content.Intent(context, DefaultLauncherActivity::class.java)
+                    )
+                }
+            }
+            item { UpdateSection() }
             item {
                 Column(Modifier.padding(12.dp)) {
                     Text("About", color = ShellPaper, fontSize = 16.sp)
                     Text(
-                        "Nothing Launcher · v1.0\nBuilt in Kenya by Ernest Tech House",
+                        "Nothing Launcher · v${UpdateChecker.installedVersionName(context)}\n" +
+                            "Built in Kenya by Ernest Tech House",
                         color = Color.Gray,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 3.dp)
@@ -321,6 +409,86 @@ private fun GlobalSettings(
                         .padding(12.dp)
                 )
             }
+        }
+    }
+}
+
+/**
+ * Pings `update.json` in the repository when Settings opens and reports what came back.
+ * The release page is opened in the browser; the launcher never installs an update itself.
+ */
+@Composable
+private fun UpdateSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<UpdateCheck?>(null) }
+    var checking by remember { mutableStateOf(true) }
+
+    fun check() {
+        checking = true
+        scope.launch {
+            result = UpdateChecker.check(context)
+            checking = false
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) { check() }
+
+    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Text("Updates", color = ShellPaper, fontSize = 16.sp)
+        val state = result
+        Text(
+            when {
+                checking -> "Checking github.com…"
+                state is UpdateCheck.Available -> "Version ${state.info.versionName} is out"
+                state is UpdateCheck.Current -> "v${state.versionName} · you are up to date"
+                state is UpdateCheck.Failed -> "Could not reach GitHub"
+                else -> "Not checked yet"
+            },
+            color = when (state) {
+                is UpdateCheck.Available -> ShellGold
+                else -> Color.Gray
+            },
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+        if (state is UpdateCheck.Available) {
+            if (state.info.notes.isNotBlank()) {
+                Text(
+                    state.info.notes,
+                    color = Color(0xFFB9B5AA),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(state.info.url)
+                            )
+                        )
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ShellGold,
+                    contentColor = ShellBlack
+                ),
+                modifier = Modifier.padding(top = 10.dp)
+            ) { Text("Open release page", fontWeight = FontWeight.SemiBold) }
+        }
+        if (!checking) {
+            Text(
+                "Check again",
+                color = ShellGold,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .clickable { check() }
+                    .padding(top = 10.dp)
+            )
         }
     }
 }

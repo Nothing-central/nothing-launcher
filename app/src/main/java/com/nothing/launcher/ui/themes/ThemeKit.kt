@@ -127,19 +127,24 @@ fun rememberThemeWallpaper(
         .collectAsState(initial = defaultRaw)
 
     return remember(custom, bundled, community?.name, community?.wallpaperPath, theme) {
+        // A picked wallpaper whose file or permission has gone falls back to the bundled
+        // one instead of leaving the home screen without any wallpaper at all.
+        fun bundledWallpaper(): ImageBitmap? {
+            val name = bundled.ifBlank { defaultRaw }
+            val stored = context.resources.getIdentifier(name, "raw", context.packageName)
+            val id = if (stored != 0) stored else WallpaperManager.defaultFor(theme)
+            return runCatching { BitmapFactory.decodeResource(context.resources, id) }
+                .getOrNull()?.asImageBitmap()
+        }
+
         when {
-            custom.isNotBlank() -> WallpaperManager.decode(context, custom)?.asImageBitmap()
+            custom.isNotBlank() ->
+                WallpaperManager.decode(context, custom)?.asImageBitmap() ?: bundledWallpaper()
             community != null && community.base == theme && community.wallpaperFile != null -> {
                 val file = community.wallpaperFile
-                BitmapFactory.decodeFile(file?.absolutePath)?.asImageBitmap()
+                BitmapFactory.decodeFile(file?.absolutePath)?.asImageBitmap() ?: bundledWallpaper()
             }
-            else -> {
-                val name = bundled.ifBlank { defaultRaw }
-                val stored = context.resources.getIdentifier(name, "raw", context.packageName)
-                val id = if (stored != 0) stored else WallpaperManager.defaultFor(theme)
-                runCatching { BitmapFactory.decodeResource(context.resources, id) }
-                    .getOrNull()?.asImageBitmap()
-            }
+            else -> bundledWallpaper()
         }
     }
 }

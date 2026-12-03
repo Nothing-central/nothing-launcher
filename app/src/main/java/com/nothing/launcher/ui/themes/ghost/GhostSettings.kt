@@ -48,7 +48,12 @@ fun GhostThemeSettings(p: LauncherPreferences) {
     ThemeWallpaperSection(
         prefs = p,
         theme = t,
-        names = listOf("wallpaper_ghost_1"),
+        names = listOf(
+            "wallpaper_ghost_1",
+            "wallpaper_ghost_2",
+            "wallpaper_ghost_3",
+            "wallpaper_ghost_4"
+        ),
         defaultRaw = GhostWallpaperName
     )
 }

@@ -14,7 +14,12 @@ import java.util.Date
 import java.util.Locale
 
 /** Bundled wallpapers for Minimal. Only this prefix is ever read. */
-val MinimalWallpaperNames = listOf("wallpaper_minimal_1")
+val MinimalWallpaperNames = listOf(
+    "wallpaper_minimal_1",
+    "wallpaper_minimal_2",
+    "wallpaper_minimal_3",
+    "wallpaper_minimal_4"
+)
 
 @Composable
 fun MinimalWallpaperSection(prefs: LauncherPreferences) {

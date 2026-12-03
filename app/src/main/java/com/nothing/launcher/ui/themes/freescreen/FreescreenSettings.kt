@@ -46,7 +46,12 @@ fun FreescreenThemeSettings(p: LauncherPreferences) {
     ThemeWallpaperSection(
         prefs = p,
         theme = t,
-        names = listOf("wallpaper_freescreen_1"),
+        names = listOf(
+            "wallpaper_freescreen_1",
+            "wallpaper_freescreen_2",
+            "wallpaper_freescreen_3",
+            "wallpaper_freescreen_4"
+        ),
         defaultRaw = FreescreenWallpaperName
     )
 }

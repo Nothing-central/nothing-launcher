@@ -40,7 +40,12 @@ fun IconsThemeSettings(p: LauncherPreferences) {
     ThemeWallpaperSection(
         prefs = p,
         theme = t,
-        names = listOf("wallpaper_icons_1"),
+        names = listOf(
+            "wallpaper_icons_1",
+            "wallpaper_icons_2",
+            "wallpaper_icons_3",
+            "wallpaper_icons_4"
+        ),
         defaultRaw = IconsWallpaperName
     )
 }

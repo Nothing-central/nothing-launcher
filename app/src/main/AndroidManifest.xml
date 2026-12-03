@@ -41,6 +41,11 @@
                 <data android:pathPattern=".*\\.ntheme" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".DefaultLauncherActivity"
+            android:exported="false"
+            android:label="Set default home"
+            android:theme="@style/Theme.Launcher" />
     </application>
 
 </manifest>

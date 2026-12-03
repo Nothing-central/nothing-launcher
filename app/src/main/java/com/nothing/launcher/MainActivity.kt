@@ -22,8 +22,10 @@ import com.nothing.launcher.data.PackageObserver
 import com.nothing.launcher.ui.LauncherRoot
 import com.nothing.launcher.ui.theme.LauncherTheme
 import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val preferences by lazy { LauncherPreferences(applicationContext) }
@@ -35,9 +37,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val apps = produceState(initialValue = emptyList<AppInfo>()) {
                 val loader = AppLoader(applicationContext)
-                value = runCatching { loader.load() }.getOrDefault(emptyList())
+                // Package enumeration touches every installed app; keep it off the main thread.
+                value = runCatching { withContext(Dispatchers.IO) { loader.load() } }
+                    .getOrDefault(emptyList())
                 PackageObserver(applicationContext).changes().collect {
-                    value = runCatching { loader.load() }.getOrDefault(emptyList())
+                    value = runCatching { withContext(Dispatchers.IO) { loader.load() } }
+                        .getOrDefault(emptyList())
                 }
             }.value
             LauncherTheme {

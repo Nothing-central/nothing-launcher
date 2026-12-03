@@ -30,27 +30,55 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
-    fun stringSetting(theme: ThemeId, name: String, default: String): Flow<String> = context.launcherDataStore.data.map { it[stringPreferencesKey("${theme.key}_$name")] ?: default }
-    fun intSetting(theme: ThemeId, name: String, default: Int): Flow<Int> = context.launcherDataStore.data.map { it[intPreferencesKey("${theme.key}_$name")] ?: default }
-    fun boolSetting(theme: ThemeId, name: String, default: Boolean): Flow<Boolean> = context.launcherDataStore.data.map { it[booleanPreferencesKey("${theme.key}_$name")] ?: default }
+    // Cached so a recomposition hands back the same Flow instance. A fresh flow per call
+    // restarts every collector (and its DataStore read) on each frame.
+    private val stringFlows = mutableMapOf<String, Flow<String>>()
+    private val intFlows = mutableMapOf<String, Flow<Int>>()
+    private val boolFlows = mutableMapOf<String, Flow<Boolean>>()
+
+    fun stringSetting(theme: ThemeId, name: String, default: String): Flow<String> =
+        stringFlows.getOrPut("${theme.key}_$name|$default") {
+            context.launcherDataStore.data.map { it[stringPreferencesKey("${theme.key}_$name")] ?: default }
+        }
+
+    fun intSetting(theme: ThemeId, name: String, default: Int): Flow<Int> =
+        intFlows.getOrPut("${theme.key}_$name|$default") {
+            context.launcherDataStore.data.map { it[intPreferencesKey("${theme.key}_$name")] ?: default }
+        }
+
+    fun boolSetting(theme: ThemeId, name: String, default: Boolean): Flow<Boolean> =
+        boolFlows.getOrPut("${theme.key}_$name|$default") {
+            context.launcherDataStore.data.map { it[booleanPreferencesKey("${theme.key}_$name")] ?: default }
+        }
     suspend fun setString(theme: ThemeId, name: String, value: String) { context.launcherDataStore.edit { it[stringPreferencesKey("${theme.key}_$name")] = value } }
     suspend fun setInt(theme: ThemeId, name: String, value: Int) { context.launcherDataStore.edit { it[intPreferencesKey("${theme.key}_$name")] = value } }
     suspend fun setBool(theme: ThemeId, name: String, value: Boolean) { context.launcherDataStore.edit { it[booleanPreferencesKey("${theme.key}_$name")] = value } }
 
-    fun renamedAppLabels(): Flow<Map<String, String>> = context.launcherDataStore.data.map { prefs ->
-        prefs[MINIMAL_RENAMES].orEmpty().split('|').mapNotNull { entry ->
-            val parts = entry.split('=', limit = 2)
-            if (parts.size == 2) parts[0] to parts[1] else null
-        }.toMap()
-    }
+    private val appListFlows = mutableMapOf<String, Flow<*>>()
 
-    fun hiddenApps(): Flow<Set<String>> = context.launcherDataStore.data.map { prefs ->
-        prefs[MINIMAL_HIDDEN].orEmpty().split(',').filter(String::isNotBlank).toSet()
-    }
+    @Suppress("UNCHECKED_CAST")
+    fun renamedAppLabels(): Flow<Map<String, String>> = appListFlows.getOrPut("renames") {
+        context.launcherDataStore.data.map { prefs ->
+            prefs[MINIMAL_RENAMES].orEmpty().split('|').mapNotNull { entry ->
+                val parts = entry.split('=', limit = 2)
+                if (parts.size == 2) parts[0] to parts[1] else null
+            }.toMap()
+        }
+    } as Flow<Map<String, String>>
 
-    fun favoriteApps(): Flow<Set<String>> = context.launcherDataStore.data.map { prefs ->
-        prefs[MINIMAL_FAVORITES].orEmpty().split(',').filter(String::isNotBlank).toSet()
-    }
+    @Suppress("UNCHECKED_CAST")
+    fun hiddenApps(): Flow<Set<String>> = appListFlows.getOrPut("hidden") {
+        context.launcherDataStore.data.map { prefs ->
+            prefs[MINIMAL_HIDDEN].orEmpty().split(',').filter(String::isNotBlank).toSet()
+        }
+    } as Flow<Set<String>>
+
+    @Suppress("UNCHECKED_CAST")
+    fun favoriteApps(): Flow<Set<String>> = appListFlows.getOrPut("favorites") {
+        context.launcherDataStore.data.map { prefs ->
+            prefs[MINIMAL_FAVORITES].orEmpty().split(',').filter(String::isNotBlank).toSet()
+        }
+    } as Flow<Set<String>>
 
     suspend fun renameApp(packageName: String, label: String?) {
         context.launcherDataStore.edit { prefs ->

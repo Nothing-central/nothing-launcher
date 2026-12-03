@@ -170,7 +170,8 @@ fun ListHome(
                 LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
                     if (showClock) {
                         item(key = "clock") {
-                            ListClock(clockPx, is24, accent)
+                            // Long press the clock for Settings (the only route out of this theme).
+                            ListClock(clockPx, is24, accent, actions.openSettings)
                         }
                     }
                     items(entries.size, key = { index ->
@@ -255,7 +256,7 @@ fun ListHome(
 }
 
 @Composable
-private fun ListClock(size: Int, is24: Boolean, accent: Color) {
+private fun ListClock(size: Int, is24: Boolean, accent: Color, onLongPress: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -263,7 +264,11 @@ private fun ListClock(size: Int, is24: Boolean, accent: Color) {
             kotlinx.coroutines.delay(1000)
         }
     }
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 10.dp)) {
+    Column(
+        Modifier
+            .combinedClickable(onClick = {}, onLongClick = onLongPress)
+            .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 10.dp)
+    ) {
         Text(
             SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)),
             color = accent,

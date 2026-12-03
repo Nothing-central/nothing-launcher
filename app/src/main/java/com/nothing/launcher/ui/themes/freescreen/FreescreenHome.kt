@@ -176,6 +176,9 @@ fun FreescreenHome(
                     TextButton(onClick = { addingApps = true }) {
                         Text("Add app", color = accent, fontSize = 13.sp)
                     }
+                    TextButton(onClick = { editMode = false; actions.openSettings() }) {
+                        Text("Settings", color = accent, fontSize = 13.sp)
+                    }
                     TextButton(onClick = { editMode = false }) {
                         Text("Done", color = accent, fontSize = 13.sp)
                     }
