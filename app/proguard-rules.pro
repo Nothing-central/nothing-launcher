@@ -6,3 +6,8 @@
 
 # Keep Compose runtime metadata used by tooling and previews.
 -dontwarn org.jetbrains.annotations.**
+
+# R8's package-scope optimisation made kotlin.sequences classes package-private while
+# merged classes elsewhere still extended them, crashing release builds at startup.
+# Keeping the package keeps their modifiers intact.
+-keep,allowobfuscation class kotlin.sequences.** { *; }

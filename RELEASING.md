@@ -40,10 +40,15 @@ Never commit the keystore itself. `*.jks` and `*.keystore` are already git-ignor
    git push origin v1.2.3
    ```
 
+   A prerelease uses a suffix: `v1.0.0-beta`, `v1.2.0-rc.1`.
+
 4. The [release workflow](.github/workflows/release.yml) then:
-   - checks the tag matches `v<major>.<minor>.<patch>`,
+   - checks the tag matches `v<major>.<minor>.<patch>` or `v<major>.<minor>.<patch>-<prerelease>`,
    - derives `versionName=1.2.3` and `versionCode=10203` (`major*10000 + minor*100 + patch`),
      so version codes always increase for well-formed tags,
+   - for a prerelease subtracts one from that code (`1.0.0-beta` → `9999`), so the final
+     `1.0.0` (`10000`) installs over the beta instead of being rejected as a downgrade,
+   - marks the GitHub release as a prerelease when the tag has a suffix,
    - builds with `-Parm64Only=true`, which produces a single **arm64-v8a** APK and no
      x86/x86_64 artifacts — emulators are never supported,
    - verifies the APK signature with `apksigner`,
@@ -83,4 +88,7 @@ Nothing Launcher follows [Semantic Versioning](https://semver.org):
 - **MINOR** — a new theme, a new setting, a new community-theme capability
 - **PATCH** — fixes and polish
 
-A tag must be a plain `vX.Y.Z`. Prerelease suffixes are not published by the workflow yet.
+A tag is `vX.Y.Z`, with an optional prerelease suffix (`v1.0.0-beta`, `v1.0.0-rc.1`).
+
+Prereleases are published as GitHub prereleases, which means `releases/latest` skips them —
+point `update.json` at the release tag URL while a beta is the newest build.

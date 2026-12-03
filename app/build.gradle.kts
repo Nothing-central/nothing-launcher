@@ -59,7 +59,11 @@ android {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // Only androidx is package-scoped. Including kotlin/kotlinx let R8 relax the
+                // access of kotlin.sequences classes while a merged class in another package
+                // still extended them, which crashed at launch with
+                // "IllegalAccessError: Class kotlin.sequences.d ... is inaccessible".
+                packageScope = setOf("androidx.**")
             }
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
